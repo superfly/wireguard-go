@@ -30,6 +30,11 @@ const (
 	ENV_WG_TUN_FD             = "WG_TUN_FD"
 	ENV_WG_UAPI_FD            = "WG_UAPI_FD"
 	ENV_WG_PROCESS_FOREGROUND = "WG_PROCESS_FOREGROUND"
+
+	// ENV_WG_INDEX_PREFIX and ENV_WG_INDEX_PREFIX_BITS fix the top bits of
+	// every local index; see device.IndexTable.SetPrefix.
+	ENV_WG_INDEX_PREFIX      = "WG_INDEX_PREFIX"
+	ENV_WG_INDEX_PREFIX_BITS = "WG_INDEX_PREFIX_BITS"
 )
 
 func printUsage() {
@@ -108,6 +113,37 @@ func main() {
 		}
 		return device.LogLevelError
 	}()
+
+	// get local index prefix (default: none, fully random indexes)
+
+	indexPrefix, indexPrefixBits, err := func() (uint32, uint8, error) {
+		prefixStr := os.Getenv(ENV_WG_INDEX_PREFIX)
+		bitsStr := os.Getenv(ENV_WG_INDEX_PREFIX_BITS)
+		if prefixStr == "" && bitsStr == "" {
+			return 0, 0, nil
+		}
+		if prefixStr == "" || bitsStr == "" {
+			return 0, 0, fmt.Errorf("%s and %s must be set together", ENV_WG_INDEX_PREFIX, ENV_WG_INDEX_PREFIX_BITS)
+		}
+		prefix, err := strconv.ParseUint(prefixStr, 0, 32)
+		if err != nil {
+			return 0, 0, fmt.Errorf("%s: %w", ENV_WG_INDEX_PREFIX, err)
+		}
+		bits, err := strconv.ParseUint(bitsStr, 10, 8)
+		if err != nil {
+			return 0, 0, fmt.Errorf("%s: %w", ENV_WG_INDEX_PREFIX_BITS, err)
+		}
+		// validate now, before anything is created
+		var table device.IndexTable
+		if err := table.SetPrefix(uint32(prefix), uint8(bits)); err != nil {
+			return 0, 0, err
+		}
+		return uint32(prefix), uint8(bits), nil
+	}()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(ExitSetupFailed)
+	}
 
 	// open TUN device (or use supplied fd)
 
@@ -223,6 +259,14 @@ func main() {
 	}
 
 	device := device.NewDevice(tdev, conn.NewDefaultBind(), logger)
+
+	if indexPrefixBits > 0 {
+		if err := device.SetIndexPrefix(indexPrefix, indexPrefixBits); err != nil {
+			logger.Errorf("Failed to set index prefix: %v", err)
+			os.Exit(ExitSetupFailed)
+		}
+		logger.Verbosef("Local index prefix %d (%d bits)", indexPrefix, indexPrefixBits)
+	}
 
 	logger.Verbosef("Device started")
 
