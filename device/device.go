@@ -281,6 +281,12 @@ func (device *Device) SetPrivateKey(sk NoisePrivateKey) error {
 	return nil
 }
 
+// SetIndexPrefix fixes the top bits of the local index of every handshake
+// started or answered from now on; see IndexTable.SetPrefix.
+func (device *Device) SetIndexPrefix(prefix uint32, bits uint8) error {
+	return device.indexTable.SetPrefix(prefix, bits)
+}
+
 func NewDevice(tunDevice tun.Device, bind conn.Bind, logger *Logger) *Device {
 	device := new(Device)
 	device.state.state.Store(uint32(deviceStateDown))
