@@ -1,0 +1,26 @@
+#!/bin/bash
+# wg1-go.service's start steps.
+#   pre:  remove a wg1 left behind: the kernel WireGuard wg1 this replaces
+#   post: once wireguard-go has made wg1, do what gwctl enable does for a
+#         kernel wg1: load its key and port, bring it up, attach udp-xdp
+set -euo pipefail
+
+case "${1:-}" in
+  pre)
+    ip link del dev wg1 2>/dev/null || true
+    ;;
+  post)
+    for _ in $(seq 50); do
+      [ -S /var/run/wireguard/wg1.sock ] && break
+      sleep 0.2
+    done
+    wg setconf wg1 /etc/wireguard/wg1.conf.start
+    ip link set dev wg1 up
+    ethtool -K wg1 rx off tx off
+    xdpctl enable-wg1
+    ;;
+  *)
+    echo "usage: $0 pre|post" >&2
+    exit 2
+    ;;
+esac
