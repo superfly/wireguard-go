@@ -2,6 +2,9 @@
 Description=wg1-go: wireguard-go (superfly fork) running wg1 (floating WireGuard peers)
 Wants=network-online.target
 After=network-online.target
+# wg1's key and port. Until it's there the unit is skipped, not failed;
+# gwctl enable starts it once it is.
+ConditionPathExists=/etc/wireguard/wg1.conf.start
 
 [Service]
 # WG_INDEX_PREFIX and WG_INDEX_PREFIX_BITS: this edge's id, from drift. A host
