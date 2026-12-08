@@ -1,0 +1,37 @@
+name: Fly bundle
+
+# Publishes s3://flyio-builds/wireguard-go/<branch>/<commit>.tar.gz and
+# <branch>/HEAD, the bundle deployctl installs on edges (fly/).
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./...
+      - name: Build bundle
+        run: ./fly/build.sh build-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deployctl-artifact
+          path: build-output/*
+          retention-days: 1
+
+  upload-to-s3:
+    needs: build-bundle
+    uses: superfly/upload-artifact-action/.github/workflows/upload-artifact-action.yaml@main
+    permissions:
+      id-token: write
