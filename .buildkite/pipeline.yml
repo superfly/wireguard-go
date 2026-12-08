@@ -1,0 +1,22 @@
+# Publishes s3://flyio-builds/wireguard-go/<branch>/<commit>.tar.gz and
+# <branch>/HEAD, the bundle deployctl installs on edges (fly/). Same layout as
+# nomad-firecracker's .buildkite-s6pnforwarderd.
+steps:
+  - label: test and build wg1-go bundle
+    key: bundle
+    command: go test ./... && ./fly/build.sh build-output
+    artifact_paths: "build-output/*"
+    plugins:
+      - docker#v5.11.0:
+          image: "golang:1.27.4"
+          environment:
+            - BUILDKITE_COMMIT
+          volumes:
+            - "/data/docker/volumes/gomodcache/_data:/go/pkg/mod"
+
+  - label: upload wg1-go bundle
+    depends_on: [bundle]
+    commands:
+      - buildkite-agent artifact download "build-output/*" .
+      - aws s3 cp "build-output/${BUILDKITE_COMMIT}.tar.gz" "s3://flyio-builds/wireguard-go/${BUILDKITE_BRANCH}/${BUILDKITE_COMMIT}.tar.gz" --region us-east-2
+      - aws s3 cp build-output/HEAD "s3://flyio-builds/wireguard-go/${BUILDKITE_BRANCH}/HEAD" --region us-east-2
