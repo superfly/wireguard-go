@@ -2,8 +2,6 @@
 Description=wg1-go: wireguard-go (superfly fork) running wg1 (floating WireGuard peers)
 Wants=network-online.target
 After=network-online.target
-# wggwd configures wg1's peers
-Before=wggwd.service
 
 [Service]
 # WG_INDEX_PREFIX and WG_INDEX_PREFIX_BITS: this edge's id, from drift. A host
