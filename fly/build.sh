@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the deployctl bundle into $1: <commit>.tar.gz and HEAD, the layout
-# .buildkite/pipeline.yml publishes to s3://flyio-builds/wireguard-go/<branch>/.
+# .buildkite/pipeline.yml publishes to s3://flyio-builds/<bundle>/<branch>/.
 set -euo pipefail
 
 out="$1"
