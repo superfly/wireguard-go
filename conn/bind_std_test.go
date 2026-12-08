@@ -1,6 +1,7 @@
 package conn
 
 import (
+	"bytes"
 	"encoding/binary"
 	"net"
 	"testing"
@@ -246,5 +247,32 @@ func Test_splitCoalescedMessages(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Every packet split out of a coalesced one keeps its control messages, so
+// replies to each go out from the address it arrived on.
+func Test_splitCoalescedMessagesKeepsControl(t *testing.T) {
+	msgs := make([]ipv6.Message, 4)
+	for i := range msgs {
+		msgs[i] = ipv6.Message{Buffers: [][]byte{make([]byte, 16)}, OOB: make([]byte, 0, 8)}
+	}
+	// the last message: 3 packets of 1 byte, its control a GSO size of 1
+	// followed by stand-in bytes for IP_PKTINFO
+	msgs[3].N = 3
+	msgs[3].OOB = append(msgs[3].OOB, 1, 0, 0xaa, 0xbb)
+	msgs[3].NN = 4
+
+	n, err := splitCoalescedMessages(msgs, 3, mockGetGSOSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Fatalf("got %d messages, want 3", n)
+	}
+	for i := 0; i < n; i++ {
+		if got := msgs[i].OOB[:msgs[i].NN]; !bytes.Equal(got, []byte{1, 0, 0xaa, 0xbb}) {
+			t.Errorf("msgs[%d] control = %x, want the original's", i, got)
+		}
 	}
 }
