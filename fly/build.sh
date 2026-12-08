@@ -1,10 +1,11 @@
 #!/bin/bash
 # Builds the deployctl bundle into $1: <commit>.tar.gz and HEAD, the layout
-# superfly/upload-artifact-action publishes to s3://flyio-builds/wireguard-go/<branch>/.
+# .buildkite/pipeline.yml publishes to s3://flyio-builds/wireguard-go/<branch>/.
 set -euo pipefail
 
 out="$1"
-commit="$(git rev-parse HEAD)"
+# Buildkite's commit; git refuses a checkout another user owns in its container
+commit="${BUILDKITE_COMMIT:-$(git rev-parse HEAD)}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
